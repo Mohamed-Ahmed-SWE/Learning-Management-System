@@ -32,7 +32,7 @@
             <td class="border px-4 py-2">
               <a
                 v-if="assignment.pdf_path"
-                :href="`/storage/${assignment.pdf_path}`"
+                :href="route('assignments.download', assignment.id)"
                 target="_blank"
                 class="text-blue-600 underline"
               >
@@ -49,7 +49,7 @@
                   :key="sub.id"
                   class="text-sm"
                 >
-                  {{ sub.student.name }} - Grade: {{ sub.grade || 'Pending' }}
+                  <a :href="route('submissions.download', sub.id)" class="text-blue-600 underline">{{ sub.student.name }}</a> - Grade: {{ sub.grade || 'Pending' }}
                 </li>
               </ul>
             </td>
@@ -73,8 +73,6 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 const assignments = ref([])
 
 onMounted(async () => {
-  const token = localStorage.getItem('token')
-  axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
   const res = await axios.get('/api/teacher/courses') // Fetch teacher's courses with assignments
   assignments.value = res.data.flatMap(course =>
     course.assignments?.map(a => ({ ...a, course })) || []

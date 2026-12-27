@@ -15,10 +15,8 @@ class RoleSeeder extends Seeder
 
 public function run(): void
 {
-    Role::insert([
-        ['name' => 'admin'],
-        ['name' => 'teacher'],
-        ['name' => 'student'],
-    ]);
+    foreach (['admin', 'teacher', 'student'] as $name) {
+        Role::firstOrCreate(['name' => $name]);
+    }
 }
 }

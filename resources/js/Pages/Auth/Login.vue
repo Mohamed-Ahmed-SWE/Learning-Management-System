@@ -1,10 +1,10 @@
 <script setup>
 import Checkbox from '@/components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import InputError from '@/Components/InputError.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
-import TextInput from '@/Components/TextInput.vue';
+import InputError from '@/components/InputError.vue';
+import InputLabel from '@/components/InputLabel.vue';
+import PrimaryButton from '@/components/PrimaryButton.vue';
+import TextInput from '@/components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import logo from '@/assets/images/Image.png';
 import universityBg from '@/assets/images/universityphoto-jpeg.webp';
@@ -24,32 +24,10 @@ const form = useForm({
     remember: false,
 });
 
-const submit = async () => {
-    let token;
-    let user;
-
-    try {
-        // Normal session-based login (Inertia)
-        form.post(route('login'), {
-            onFinish: () => form.reset('password'),
-        });
-
-        // API-based login (token-based)
-        const response = await axios.post('/api/login', {
-            email: form.email,
-            password: form.password,
-        });
-
-        token = response.data.token;
-        user = response.data.user;
-    } catch (error) {
-        console.error('Login error:', error);
-    } finally {
-        if (token && user) {
-            localStorage.setItem('token', token);
-            localStorage.setItem('user', JSON.stringify(user));
-        }
-    }
+const submit = () => {
+    form.post(route('login'), {
+        onFinish: () => form.reset('password'),
+    });
 };
 
 </script>

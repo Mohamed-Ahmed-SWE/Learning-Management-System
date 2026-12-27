@@ -2,103 +2,63 @@
 
 namespace App\Http\Controllers;
 
-
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use App\Models\Course;
-
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CourseViewController extends Controller
 {
-    public function studentCoursesWithAssignments()
+    /** The signed-in student's courses, and how many assignments they submitted in each. */
+    public function studentCoursesWithAssignments(Request $request)
     {
-    $user = Auth::user();
+        $user = $request->user();
 
-    if ($user->role->name !== 'student') {
-        return response()->json(['message' => 'Unauthorized'], 403);
+        $courses = Course::whereHas('enrollments', fn ($q) => $q->where('student_id', $user->id))
+            ->with('teacher')
+            ->withCount([
+                'assignments',
+                'assignments as submitted_count' => fn ($q) => $q->whereHas(
+                    'submissions',
+                    fn ($q) => $q->where('student_id', $user->id)
+                ),
+            ])
+            ->get();
+
+        return response()->json([
+            'student_name' => $user->name,
+            'enrolled_courses_count' => $courses->count(),
+            // A course is complete when all its assignments are submitted.
+            'complete_assignments_courses_count' => $courses->filter(
+                fn ($course) => $course->assignments_count > 0 && $course->submitted_count === $course->assignments_count
+            )->count(),
+            'courses' => $courses->map(fn ($course) => [
+                'id' => $course->id,
+                'course_title' => $course->title,
+                'description' => $course->description,
+                'teacher' => $course->teacher?->name ?? 'Unknown',
+                'assignments' => [
+                    'count' => $course->assignments_count,
+                    'submit' => $course->submitted_count,
+                ],
+            ]),
+        ]);
     }
 
-    // Load enrolled courses with related teacher and assignments
-    $courses = $user->enrollments()
-        ->with(['course.assignments.submissions', 'course.teacher'])
-        ->get()
-        ->pluck('course');
-
-    $result = [];
-    $completeAssignmentsCoursesCount = 0;
-
-    foreach ($courses as $course) {
-        $assignments = $course->assignments;
-        $assignmentCount = $assignments->count();
-        $submittedCount = 0;
-
-        foreach ($assignments as $assignment) {
-            $submission = $assignment->submissions()
-                ->where('student_id', $user->id)
-                ->whereNotNull('updated_at')
-                ->first();
-
-            if ($submission) {
-                $submittedCount++;
-            }
-        }
-
-        // Course is considered "complete" if all assignments are submitted
-        if ($assignmentCount > 0 && $submittedCount === $assignmentCount) {
-            $completeAssignmentsCoursesCount++;
-        }
-
-        $result[] = [
-            'id' => $course->id, // ✅ Add course ID here
-            'course_title' => $course->title,
-            'teacher' => $course->teacher ? $course->teacher->name : 'Unknown',
-            'assignments' => [
-                'count' => $assignmentCount,
-                'submit' => $submittedCount
-            ]
-        ];
-    }
-
-    return response()->json([
-        'complete_assignments_courses_count' => $completeAssignmentsCoursesCount,
-        'enrolled_courses_count' => count($courses),
-        'courses' => $result,
-    ]);
-    }
-     public function getCourseContent($courseId)
+    public function getCourseContent(Course $course)
     {
-        $user = Auth::user();
-
-        $course = Course::with(['materials:id,course_id,title,pdf_path', 'assignments:id,course_id,title,pdf_path,due_date'])
-            ->findOrFail($courseId);
-
-        // Check access:
-        $isStudentEnrolled = $user->role->name === 'student' &&
-            $user->enrollments()->where('course_id', $courseId)->exists();
-
-        $isTeacherOfCourse = $user->role->name === 'teacher' &&
-            $course->teacher_id === $user->id;
-
-        if (!$isStudentEnrolled && !$isTeacherOfCourse) {
-            return response()->json(['error' => 'Unauthorized'], 403);
-        }
+        Gate::authorize('view-course', $course);
 
         return response()->json([
             'course_title' => $course->title,
-            'materials' => $course->materials->map(function ($material) {
-                return [
-                    'title' => $material->title,
-                    'pdf_path' => $material->pdf_path,
-                ];
-            }),
-            'assignments' => $course->assignments->map(function ($assignment) {
-                return [
-                    'title' => $assignment->title,
-                    'due_date' => $assignment->due_date,
-                ];
-            }),
+            'materials' => $course->materials->map(fn ($material) => [
+                'title' => $material->title,
+                'pdf_path' => $material->pdf_path ? route('materials.download', $material, false) : null,
+            ]),
+            'assignments' => $course->assignments->map(fn ($assignment) => [
+                'title' => $assignment->title,
+                'due_date' => $assignment->due_date->format('Y-m-d'),
+                'pdf_path' => $assignment->pdf_path ? route('assignments.download', $assignment, false) : null,
+            ]),
         ]);
     }
 }

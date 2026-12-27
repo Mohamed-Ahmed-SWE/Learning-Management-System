@@ -7,6 +7,8 @@ class Course extends Model
 {
     protected $fillable = ['title', 'description', 'teacher_id','is_public'];
 
+    protected $casts = ['is_public' => 'boolean'];
+
     public function teacher()
     {
         return $this->belongsTo(User::class, 'teacher_id');

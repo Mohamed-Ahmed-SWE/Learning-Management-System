@@ -25,14 +25,6 @@
               </option>
             </select>
 
-            <!-- Select field with simple string options -->
-            <select v-else-if="field.type === 'select'"
-                    v-model="formData[key]"
-                    class="border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-purple-300">
-              <option value="">Select {{ field.label }}</option>
-              <option v-for="option in field.options" :key="option" :value="option">{{ option }}</option>
-            </select>
-
             <!-- Default input field -->
             <input v-else
                    v-model="formData[key]"
@@ -165,30 +157,15 @@ const additionalDetails = computed(() => {
   return Object.keys(details).length ? details : null;
 });
 
-const formData = ref({
-  name: '',
-  email: '',
-  password: '',
-  is_public: false,
-});
+const formData = ref({});
 
-// Sync formData with item when mode changes or item changes
+// Fill the form's fields when the window opens. The password always starts empty.
 watch(
   () => [props.mode, props.item],
   () => {
-    if (props.mode === 'edit' && props.item) {
-      // copy known keys to formData
-      for (const key in formData.value) {
-        if (key in props.item) formData.value[key] = props.item[key];
-        else formData.value[key] = key === 'is_public' ? false : '';
-      }
-      if ('is_public' in props.item) {
-        formData.value.is_public = props.item.is_public;
-      }
-    } else if (props.mode === 'create') {
-      // reset form
-      for (const key in formData.value) formData.value[key] = key === 'is_public' ? false : '';
-    }
+    formData.value = Object.fromEntries(
+      Object.keys(props.formFields).map((key) => [key, (props.mode === 'edit' && props.item[key]) || ''])
+    );
   },
   { immediate: true }
 );
@@ -198,40 +175,11 @@ function closeModal() {
 }
 
 function confirmAction() {
-  emit('confirm', { mode: props.mode, data: formData.value });
+  const id = props.item?.id;
+  emit('confirm', { action: props.mode, id, data: { ...formData.value, id } });
 }
 
 function handleImageError(event) {
   event.target.src = '';
 }
 </script>
-
-<style scoped>
-/* checkbox */
-.form-checkbox {
-  appearance: none;
-  -webkit-appearance: none;
-  background-color: white;
-  border: 1.5px solid #a78bfa; 
-  width: 20px;
-  height: 20px;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  position: relative;
-}
-
-.form-checkbox:checked {
-  background-color: #7c3aed; 
-  border-color: #7c3aed;
-}
-
-.form-checkbox:checked::after {
-  content: '✔';
-  position: absolute;
-  top: 2px;
-  left: 5px;
-  color: white;
-  font-size: 14px;
-  font-weight: bold;
-}
-</style>

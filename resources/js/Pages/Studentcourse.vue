@@ -178,8 +178,6 @@ export default {
       this.loading = true;
       this.error = null;
       try {
-        const token = localStorage.getItem('token');
-        if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         
         // Use the passed course_id prop here
         const response = await axios.get(`/api/student/${this.course_id}/course-content`);

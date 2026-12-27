@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
+use App\Models\Role;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CourseController extends Controller
 {
@@ -14,14 +16,12 @@ class CourseController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $course = Course::create($request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'teacher_id' => 'required|exists:users,id',
-            'is_public' => 'nullable|boolean',
-        ]);
-
-        $course = Course::create($request->all());
+            'teacher_id' => ['required', $this->isTeacher()],
+            'is_public' => 'sometimes|boolean',
+        ]));
 
         return response()->json($course, 201);
     }
@@ -33,14 +33,12 @@ class CourseController extends Controller
 
     public function update(Request $request, Course $course)
     {
-        $request->validate([
+        $course->update($request->validate([
             'title' => 'sometimes|required|string|max:255',
             'description' => 'nullable|string',
-            'teacher_id' => 'sometimes|required|exists:users,id',
-            'is_public'=> 'nullable|boolean',
-        ]);
-
-        $course->update($request->all());
+            'teacher_id' => ['sometimes', 'required', $this->isTeacher()],
+            'is_public' => 'sometimes|boolean',
+        ]));
 
         return response()->json($course);
     }
@@ -48,15 +46,18 @@ class CourseController extends Controller
     public function destroy(Course $course)
     {
         $course->delete();
+
         return response()->json(['message' => 'Course deleted successfully']);
     }
 
+    /** The signed-in teacher's courses, with their assignments and who submitted them. */
     public function teacherCourses(Request $request)
-{
-    $teacherId = $request->user()->id;
+    {
+        return $request->user()->courses()->with('assignments.submissions.student')->get();
+    }
 
-    $courses = Course::where('teacher_id', $teacherId)->get();
-
-    return response()->json($courses);
-}
+    private function isTeacher()
+    {
+        return Rule::exists('users', 'id')->where('role_id', Role::idFor('teacher'));
+    }
 }

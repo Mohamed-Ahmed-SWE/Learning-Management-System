@@ -15,14 +15,18 @@
 </template>
 
 <script setup>
-import { usePage, router } from '@inertiajs/vue3'
+import { Link, usePage, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 
 const assignment = usePage().props.assignment
 
 const confirmDelete = async () => {
-  await axios.delete(`/api/assignments/${assignment.id}`)
-  router.visit(route('teacher.assignments.index'))
+  try {
+    await axios.delete(`/api/assignments/${assignment.id}`)
+    router.visit(route('teacher.assignments.index'))
+  } catch (error) {
+    alert(error.response?.data?.message || 'Failed to delete assignment.')
+  }
 }
 </script>

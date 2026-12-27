@@ -1,5 +1,5 @@
 <script setup>
-import { Link } from "@inertiajs/vue3";
+import { usePage } from "@inertiajs/vue3";
 import { computed } from 'vue';
 import SidebarLink from '@/components/layout/SidebarLink.vue';
 const props = defineProps({
@@ -9,11 +9,15 @@ const props = defineProps({
     }
 });
 
-// Sidebar navigation links as dynamic data
+// Where Courses and Assignments lead for each role
+const role = usePage().props.auth.user.role?.name;
+const coursesRoute = { admin: 'courses', teacher: 'teacher.materials.upload', student: 'dashboard' }[role];
+const assignmentsRoute = role === 'teacher' ? 'teacher.assignments.index' : 'assignments.index';
+
 const navItems = [
     { name: 'Dashboard', icon: 'bi-house-fill', route: 'dashboard' },
-    { name: 'Courses', icon: 'bi-book-fill', route: '#' },
-    { name: 'Assignments', icon: 'bi-file-earmark-text-fill', route: '#' }
+    { name: 'Courses', icon: 'bi-book-fill', route: coursesRoute },
+    { name: 'Assignments', icon: 'bi-file-earmark-text-fill', route: assignmentsRoute }
 ];
 
 // Computed class for the sidebar based on open state
@@ -33,7 +37,7 @@ const sidebarClass = computed(() => {
                 <SidebarLink 
                     v-for="item in navItems" 
                     :key="item.name"
-                    :href="item.route.startsWith('#') ? item.route : route(item.route)"
+                    :href="route(item.route)"
                 >
                     <i :class="[item.icon, 'text-lg']"></i>
                     <span>{{ item.name }}</span>

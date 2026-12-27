@@ -41,7 +41,7 @@
             <p class="text-gray-600 mb-2 flex-grow">{{ course.description }}</p>
             <span class="text-sm text-gray-500 mb-1">Visibility: {{ course.is_public ? 'Public' : 'Private' }}</span>
             <div class="flex justify-between items-center mt-4">
-              <span class="text-sm text-gray-500">Teacher: {{ course.teacher.name || 'N/A' }}</span>
+              <span class="text-sm text-gray-500">Teacher: {{ course.teacher?.name || 'N/A' }}</span>
               <div class="flex gap-2">
                 <button @click="openModal('edit', course)" class="px-3 py-1 bg-yellow-100 hover:bg-yellow-200 text-yellow-600 rounded shadow">Edit</button>
                 <button @click="openModal('delete', course)" class="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-600 rounded shadow">Delete</button>
@@ -80,6 +80,7 @@
         :show="showModal"
         :mode="modalMode"
         :item="selectedCourse"
+        :form-fields="courseFormFields"
         @close="closeModal"
         @confirm="handleModalAction"
       />
@@ -88,25 +89,40 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import CourseActionModal from '@/components/CourseActionModal.vue' // updated import
 
 const courses = ref([])
+const teachers = ref([])
 const loading = ref(true)
 const viewType = ref('grid')
 const showModal = ref(false)
 const modalMode = ref('edit')
 const selectedCourse = ref({})
 
+const courseFormFields = computed(() => ({
+  title: { label: 'Title', type: 'text' },
+  description: { label: 'Description', type: 'text' },
+  teacher_id: {
+    label: 'Teacher',
+    type: 'select',
+    options: teachers.value.map((teacher) => ({ value: teacher.id, label: teacher.name })),
+  },
+  is_public: {
+    label: 'Public',
+    type: 'select',
+    options: [{ value: true, label: 'Yes' }, { value: false, label: 'No' }],
+  },
+}))
+
 const loadCourses = async () => {
   loading.value = true
   try {
-    const token = localStorage.getItem('token')
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
-    const response = await axios.get('/api/courses')
-    courses.value = response.data
+    const [coursesRes, teachersRes] = await Promise.all([axios.get('/api/courses'), axios.get('/api/teachers')])
+    courses.value = coursesRes.data
+    teachers.value = teachersRes.data
   } catch (error) {
     console.error('Failed to load courses', error)
   } finally {
@@ -144,7 +160,7 @@ const handleModalAction = async (action) => {
     loadCourses()
   } catch (error) {
     console.error('Failed to perform action', error)
-    alert('Action failed, please try again.')
+    alert(error.response?.data?.message || 'Action failed, please try again.')
   }
 
   closeModal()

@@ -1,13 +1,16 @@
 <?php
 
 namespace App\Providers;
-use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Vite;
-use Illuminate\Support\ServiceProvider;
-use App\Models\User;
-use App\Models\Role;
+
+use App\Models\Assignment;
+use App\Models\Course;
+use App\Models\Material;
 use App\Models\Sanctum\PersonalAccessToken;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
+
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -23,16 +26,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('view-admin-dashboard', function (User $user) {
-       return $user->role && $user->role->name == "admin";
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        // Change a course's materials and assignments: its teacher, or an admin.
+        Gate::define('manage-course', function (User $user, Course $course) {
+            return $user->hasRole('admin')
+                || ($user->hasRole('teacher') && $course->teacher_id === $user->id);
         });
-            Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
-                Gate::define('view-student-dashboard', function (User $user) {
-       return $user->role && $user->role->name == "student";
-        });
-        
-        Gate::define('view-teacher-dashboard', function (User $user) {
-       return $user->role && $user->role->name == "teacher";
+
+        // Read them: the same people, and the students enrolled in the course.
+        Gate::define('view-course', function (User $user, Course $course) {
+            return Gate::forUser($user)->allows('manage-course', $course)
+                || ($user->hasRole('student') && $course->enrollments()->where('student_id', $user->id)->exists());
         });
     }
 }

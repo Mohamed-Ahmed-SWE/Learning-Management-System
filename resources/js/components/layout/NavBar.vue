@@ -1,5 +1,4 @@
 <script setup>
-import { Link } from "@inertiajs/vue3";
 import NavToggle from "./NavToggle.vue";
 import NavLogo from "./NavLogo.vue";
 import NavLinks from "./NavLinks.vue";
@@ -13,10 +12,6 @@ defineProps({
 });
 
 defineEmits(['toggleSlider']);
-
-const handleToggleSlider = () => {
-    emit('toggleSlider');
-};
 </script>
 
 <template>

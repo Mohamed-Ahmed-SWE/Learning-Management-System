@@ -1,21 +1,16 @@
 <?php
+
 namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\Support\Facades\Auth;
-use App\Models\Role;
-use App\Models\User;
+use Illuminate\Http\Request;
+
 class RoleMiddleware
 {
-    public function handle($request, Closure $next, ...$roles)
+    /** Let the request through only for users with one of the given roles. */
+    public function handle(Request $request, Closure $next, string ...$roles)
     {
-        if (!Auth::check()) return redirect('/login');
-
-        $user = Auth::user();
-
-        if (!in_array($user->role->name, $roles)) {
-            abort(403, 'Unauthorized action.');
-        }
+        abort_unless($request->user()?->hasRole(...$roles), 403, 'Unauthorized');
 
         return $next($request);
     }

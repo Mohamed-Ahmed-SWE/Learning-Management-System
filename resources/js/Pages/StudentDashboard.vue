@@ -184,7 +184,6 @@
                     </span>
                     
                     <!-- Action Button -->
-<!-- Replace the existing button in your course card with this -->
 <button 
   @click="goToCourseContent(course.id)"
   class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2"
@@ -261,10 +260,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import axios from 'axios';
-import { Inertia } from '@inertiajs/inertia';
 
 const courses = ref([]);
 const loading = ref(true);
@@ -283,11 +281,7 @@ const loadCourses = async () => {
   loading.value = true;
   error.value = null;
   try {
-    const response = await axios.get('/api/student/courses', {
-      headers: {
-        'Authorization': `Bearer ${localStorage.getItem('token')}`
-      }
-    });
+    const response = await axios.get('/api/student/courses');
     
     courses.value = response.data.courses || [];
     studentName.value = response.data.student_name || 'Student';
@@ -370,26 +364,8 @@ const closeDetailsModal = () => {
   selectedCourse.value = null;
 };
 
-const downloadMaterials = async (course) => {
-  try {
-    alert(`Preparing to download materials for "${course.course_title || course.name}"`);
-    activeCourseMenu.value = null;
-  } catch (err) {
-    console.error('Download failed:', err);
-    alert('Failed to download materials. Please try again.');
-  }
-};
-
-const handleCourseAction = (course, action) => {
-  switch (action) {
-    case 'continue':
-      alert(`Continuing course: "${course.course_title || course.name}"`);
-      break;
-    case 'review':
-      alert(`Reviewing completed course: "${course.course_title || course.name}"`);
-      break;
-  }
-};
+// The course page lists the materials with their download buttons.
+const downloadMaterials = (course) => goToCourseContent(course.id);
 
 // Close dropdowns when clicking outside
 const handleClickOutside = (event) => {
@@ -404,6 +380,8 @@ onMounted(() => {
   loadCourses();
   document.addEventListener('click', handleClickOutside);
 });
+
+onUnmounted(() => document.removeEventListener('click', handleClickOutside));
 </script>
 
 <style scoped>

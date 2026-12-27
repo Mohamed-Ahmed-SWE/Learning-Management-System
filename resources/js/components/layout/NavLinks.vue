@@ -1,44 +1,25 @@
 <script setup>
-import { ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
 
-// Get user from localStorage and parse it
-const user = JSON.parse(localStorage.getItem('user'));
-
-// Role-based navigation
-let links = [];
-
-if (user?.role_id === 1) {
-    // Admin
-    links = [
+// Links for each role. Students have no links here.
+const linksByRole = {
+    admin: [
         { name: 'Students', route: 'students' },
         { name: 'Teachers', route: 'teachers' },
         { name: 'Courses', route: 'courses' },
         { name: 'Enrollments', route: 'enrollments' }
-    ];
-} else if (user?.role_id === 2) {
-    // Teacher
-    links = [
-       // { name: 'Grade', route: 'grade' },
-    { name: 'Upload Material', route: 'teacher.materials.upload' },
-    { name: 'My Assignments', route: 'teacher.assignments.index' }
-
-    ];
-} else if (user?.role_id === 3) {
-    // Student
-    links = []; // No links for student
-}
-
-const navLinks = ref(links);
-
-// Check if a link is active based on both URL path and component name
-const isActive = (routeName) => {
-    return page.url.startsWith(`/${routeName}`) || 
-           page.component === routeName ||
-           page.component === routeName.charAt(0).toUpperCase() + routeName.slice(1);
+    ],
+    teacher: [
+        { name: 'Upload Material', route: 'teacher.materials.upload' },
+        { name: 'My Assignments', route: 'teacher.assignments.index' }
+    ]
 };
+
+const navLinks = linksByRole[page.props.auth.user.role?.name] ?? [];
+
+const isActive = (routeName) => route().current(routeName);
 </script>
 
 

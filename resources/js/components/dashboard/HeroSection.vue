@@ -1,5 +1,5 @@
 <script setup>
-// No props or setup needed for this component
+import { Link } from '@inertiajs/vue3';
 </script>
 
 <template>
@@ -18,14 +18,15 @@
                 you need to excel in your academic journey.
             </p>
             <div class="flex items-center gap-4">
-                <button
+                <Link
+                    :href="route('enrollments')"
                     class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-md font-medium flex items-center"
                 >
                     <i class="bi bi-person-plus-fill text-lg mr-2"></i>Start Learning
-                </button>
-                <button class="flex items-center text-indigo-600 hover:underline">
+                </Link>
+                <Link :href="route('courses')" class="flex items-center text-indigo-600 hover:underline">
                     <i class="bi bi-play-circle-fill text-lg mr-2"></i>View Courses
-                </button>
+                </Link>
             </div>
         </div>
 
