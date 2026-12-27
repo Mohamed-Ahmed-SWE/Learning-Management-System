@@ -6,7 +6,11 @@ A site for running courses online. The admin manages the people and the courses,
 
 ## Demo video
 
-<!-- PUT THE VIDEO LINK HERE -->
+
+
+https://github.com/user-attachments/assets/b7fc1d59-5845-4312-8896-20ceebbdc377
+
+
 [Watch the demo](docs/demo.mp4)
 
 ## What each user can do
