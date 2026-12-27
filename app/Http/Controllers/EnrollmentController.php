@@ -14,7 +14,7 @@ class EnrollmentController extends Controller
     {
         $enrollments = Enrollment::with(['student', 'course'])->get();
         $students = User::whereHas('role', fn ($q) => $q->where('name', 'student'))->get();
-        $courses = Course::all();
+        $courses = Course::with('teacher')->get();
 
         return response()->json([
             'enrollments' => $enrollments,
@@ -76,64 +76,5 @@ class EnrollmentController extends Controller
     {
         $enrollment->delete();
         return response()->json(['message' => 'Enrollment deleted successfully.']);
-    }
-
-
-
-    
-
-    // update Student joins a course
-    public function join(Request $request)
-    {
-        $user = $request->user();
-
-        if ($user->role->name !== 'student') {
-            return response()->json(['message' => 'Only students can enroll in courses.'], 403);
-        }
-
-        $request->validate([
-            'course_id' => 'required|exists:courses,id',
-        ]);
-
-        $exists = Enrollment::where('student_id', $user->id)
-                            ->where('course_id', $request->course_id)
-                            ->exists();
-
-        if ($exists) {
-            return response()->json(['message' => 'Already enrolled in this course.'], 400);
-        }
-
-        Enrollment::create([
-            'student_id' => $user->id,
-            'course_id'  => $request->course_id,
-        ]);
-
-        return response()->json(['message' => 'Enrolled successfully.']);
-    }
-
-    // update Student leaves a course
-    public function leave(Request $request)
-    {
-        $user = $request->user();
-
-        if ($user->role->name !== 'student') {
-            return response()->json(['message' => 'Only students can leave courses.'], 403);
-        }
-
-        $request->validate([
-            'course_id' => 'required|exists:courses,id',
-        ]);
-
-        $enrollment = Enrollment::where('student_id', $user->id)
-                                ->where('course_id', $request->course_id)
-                                ->first();
-
-        if (!$enrollment) {
-            return response()->json(['message' => 'You are not enrolled in this course.'], 404);
-        }
-
-        $enrollment->delete();
-
-        return response()->json(['message' => 'Left the course successfully.']);
     }
 }

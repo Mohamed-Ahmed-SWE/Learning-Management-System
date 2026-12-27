@@ -4,7 +4,7 @@
       <div class="flex justify-between items-center">
         <h1 class="text-3xl font-bold mb-4">Students Page</h1>
         <button
-          @click="openModal('create', {})"
+          @click="openModal('create', { type: 'Student' })"
           class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow transition flex items-center gap-2"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
@@ -109,8 +109,6 @@ const selectedStudent = ref({});
 const loadStudents = async () => {
   loading.value = true;
   try {
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     const response = await axios.get('/api/students');
     students.value = response.data.map(student => ({ ...student, type: 'Student' }));
   } catch (error) {
@@ -132,6 +130,8 @@ const closeModal = () => {
   showModal.value = false;
 };
 
+const reason = (error, fallback) => error.response?.data?.message || fallback;
+
 const handleModalAction = async (action) => {
 
 
@@ -141,7 +141,7 @@ const handleModalAction = async (action) => {
       loadStudents();
     } catch (error) {
       console.error('Failed to create student', error);
-      alert('Failed to create student.');
+      alert(reason(error, 'Failed to create student.'));
     }
   } else if (action.action == 'edit') {
     try {
@@ -149,7 +149,7 @@ const handleModalAction = async (action) => {
       loadStudents();
     } catch (error) {
       console.error('Failed to update student', error);
-      alert('Failed to update student.');
+      alert(reason(error, 'Failed to update student.'));
     }
   } else if (action.action == 'delete') {
     try {
@@ -157,7 +157,7 @@ const handleModalAction = async (action) => {
       loadStudents();
     } catch (error) {
       console.error('Failed to delete student', error);
-      alert('Failed to delete student.');
+      alert(reason(error, 'Failed to delete student.'));
     }
   }
 

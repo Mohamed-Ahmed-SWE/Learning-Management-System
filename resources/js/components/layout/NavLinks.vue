@@ -1,49 +1,17 @@
 <script setup>
-import { ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import { linksByRole } from './links';
 
 const page = usePage();
 
-// Get user from localStorage and parse it
-const user = JSON.parse(localStorage.getItem('user'));
+const navLinks = linksByRole[page.props.auth.user.role?.name] ?? [];
 
-// Role-based navigation
-let links = [];
-
-if (user?.role_id === 1) {
-    // Admin
-    links = [
-        { name: 'Students', route: 'students' },
-        { name: 'Teachers', route: 'teachers' },
-        { name: 'Courses', route: 'courses' },
-        { name: 'Enrollments', route: 'enrollments' }
-    ];
-} else if (user?.role_id === 2) {
-    // Teacher
-    links = [
-       // { name: 'Grade', route: 'grade' },
-    { name: 'Upload Material', route: 'teacher.materials.upload' },
-    { name: 'My Assignments', route: 'teacher.assignments.index' }
-
-    ];
-} else if (user?.role_id === 3) {
-    // Student
-    links = []; // No links for student
-}
-
-const navLinks = ref(links);
-
-// Check if a link is active based on both URL path and component name
-const isActive = (routeName) => {
-    return page.url.startsWith(`/${routeName}`) || 
-           page.component === routeName ||
-           page.component === routeName.charAt(0).toUpperCase() + routeName.slice(1);
-};
+const isActive = (routeName) => route().current(routeName);
 </script>
 
 
 <template>
-    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+    <div class="hidden md:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div class="flex items-center gap-2">
             <Link 
                 v-for="link in navLinks" 

@@ -90,7 +90,10 @@
           <h2 class="text-xl font-bold mb-4 text-gray-900">Uploaded Materials</h2>
           <ul class="list-disc list-inside space-y-2 text-gray-700">
             <li v-for="material in materials" :key="material.id">
-              <span class="font-semibold">{{ material.title }}</span> — {{ material.file_type || 'Unknown type' }}
+              <span class="font-semibold">{{ material.title }}</span> — {{ material.file_type || 'No file' }}
+              <Link :href="route('teacher.materials.show', material.id)" class="text-blue-600 hover:underline ml-3">View</Link>
+              <Link :href="route('teacher.materials.edit', material.id)" class="text-yellow-600 hover:underline ml-2">Edit</Link>
+              <button @click="deleteMaterial(material)" class="text-red-600 hover:underline ml-2">Delete</button>
             </li>
           </ul>
         </div>
@@ -102,6 +105,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
+import { Link, usePage } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 
 const form = ref({
@@ -116,35 +120,20 @@ const loading = ref(true);
 const error = ref(null);
 const courses = ref([]);
 const materials = ref([]);
-const teacherName = ref('Teacher');
-
-const token = localStorage.getItem('token');
-
-const authHeaders = {
-  headers: {
-    Authorization: `Bearer ${token}`
-  }
-};
+const teacherName = usePage().props.auth.user.name;
 
 const init = async () => {
   loading.value = true;
   error.value = null;
 
-  if (!token) {
-    error.value = 'Authentication token not found. Please log in again.';
-    loading.value = false;
-    return;
-  }
-
   try {
     const [coursesRes, materialsRes] = await Promise.all([
-      axios.get('/api/teacher/courses', authHeaders),
-      axios.get('/api/materials', authHeaders)
+      axios.get('/api/teacher/courses'),
+      axios.get('/api/materials')
     ]);
 
     courses.value = coursesRes.data || [];
     materials.value = materialsRes.data || [];
-    teacherName.value = 'Instructor'; // You can update this if API returns teacher name
   } catch (err) {
     console.error(err);
     error.value = err.response?.data?.message || 'Failed to fetch data';
@@ -156,7 +145,7 @@ const init = async () => {
 const handleFileChange = (e) => {
   const file = e.target.files[0];
   // Optional: Validate file type here on frontend
-  if (file && !['application/pdf', 'video/mp4', 'video/avi', 'video/mov', 'video/wmv'].some(type => file.type.includes(type))) {
+  if (file && file.type !== 'application/pdf' && !file.type.startsWith('video/')) {
     alert('Only PDF or video files are allowed.');
     e.target.value = null; // Reset file input
     form.value.file = null;
@@ -166,11 +155,6 @@ const handleFileChange = (e) => {
 };
 
 const handleSubmit = async () => {
-  if (!token) {
-    alert('Authentication token missing. Please log in.');
-    return;
-  }
-
   isSubmitting.value = true;
 
   try {
@@ -180,12 +164,7 @@ const handleSubmit = async () => {
     payload.append('content', form.value.content || '');
     if (form.value.file) payload.append('file', form.value.file);
 
-    const res = await axios.post('/api/materials', payload, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        Authorization: `Bearer ${token}`
-      }
-    });
+    const res = await axios.post('/api/materials', payload);
 
     materials.value.push(res.data);
     alert('Material uploaded successfully!');
@@ -199,6 +178,17 @@ const handleSubmit = async () => {
     alert(err.response?.data?.message || 'Upload failed. Please check your input.');
   } finally {
     isSubmitting.value = false;
+  }
+};
+
+const deleteMaterial = async (material) => {
+  if (!confirm(`Are you sure you want to delete "${material.title}"?`)) return;
+
+  try {
+    await axios.delete(`/api/materials/${material.id}`);
+    materials.value = materials.value.filter((m) => m.id !== material.id);
+  } catch (err) {
+    alert(err.response?.data?.message || 'Failed to delete material.');
   }
 };
 

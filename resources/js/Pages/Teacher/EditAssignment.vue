@@ -49,10 +49,14 @@ const handleFile = (e) => {
 const submitForm = async () => {
   const data = new FormData()
   for (let key in form.value) {
-    data.append(key, form.value[key])
+    if (form.value[key] !== null) data.append(key, form.value[key])
   }
 
-  await axios.post(`/api/assignments/${assignment.id}?_method=PUT`, data)
-  router.visit(route('teacher.assignments.index'))
+  try {
+    await axios.post(`/api/assignments/${assignment.id}?_method=PUT`, data)
+    router.visit(route('teacher.assignments.index'))
+  } catch (error) {
+    alert(error.response?.data?.message || 'Failed to update assignment.')
+  }
 }
 </script>

@@ -47,6 +47,12 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function hasRole(string ...$names): bool
+    {
+        return in_array($this->role?->name, $names, true);
+    }
+
     public function role()
     {
         return $this->belongsTo(Role::class);

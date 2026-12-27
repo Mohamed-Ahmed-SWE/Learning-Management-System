@@ -5,136 +5,111 @@ namespace App\Http\Controllers;
 use App\Models\Assignment;
 use App\Models\Course;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
 class AssignmentController extends Controller
 {
-    public function index()
+    /** Students see their courses' assignments, teachers their own, and admins all of them. */
+    public function index(Request $request)
     {
-        $assignments = Assignment::with(['course', 'submissions' => function ($query) {
-            $query->where('student_id', Auth::id());
-        }])
-        ->when(Auth::user()->hasRole('student'), function ($query) {
-            return $query->whereHas('course', function ($q) {
-                $q->whereHas('enrollments', function ($q) {
-                    $q->where('student_id', Auth::id());
-                });
-            });
-        })
-        ->latest()
-        ->paginate(10);
+        $user = $request->user();
 
-        return Inertia::render('Assignments/Index', [
-            'assignments' => $assignments
-        ]);
+        $assignments = Assignment::with(['course', 'submissions' => fn ($q) => $q->where('student_id', $user->id)])
+            ->when($user->hasRole('student'), fn ($q) => $q->whereRelation('course.enrollments', 'student_id', $user->id))
+            ->when($user->hasRole('teacher'), fn ($q) => $q->whereRelation('course', 'teacher_id', $user->id))
+            ->latest()
+            ->latest('id')
+            ->paginate(10);
+
+        if ($request->is('api/*')) {
+            return response()->json($assignments);
+        }
+
+        return Inertia::render('Assignments/Index', ['assignments' => $assignments]);
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'course_id' => 'required|exists:courses,id',
             'title' => 'required|string|max:255',
             'description' => 'required|string',
             'due_date' => 'required|date|after:today',
-            'pdf_file' => 'required|file|mimes:pdf|max:10240' // 10MB max
+            'pdf_file' => 'required|file|mimes:pdf|max:10240', // 10 MB
         ]);
 
-        $pdfPath = $request->file('pdf_file')->store('assignments', 'public');
+        Gate::authorize('manage-course', Course::findOrFail($data['course_id']));
 
         $assignment = Assignment::create([
-            'course_id' => $request->course_id,
-            'title' => $request->title,
-            'description' => $request->description,
-            'due_date' => $request->due_date,
-            'pdf_path' => $pdfPath
+            ...collect($data)->except('pdf_file'),
+            'pdf_path' => $request->file('pdf_file')->store('assignments'),
         ]);
 
-        if ($request->wantsJson()) {
-            return response()->json([
-                'message' => 'Assignment created successfully',
-                'assignment' => $assignment->load('course')
-            ]);
-        }
-
-        return redirect()->route('assignments.show', $assignment)
-            ->with('success', 'Assignment created successfully.');
+        return response()->json([
+            'message' => 'Assignment created successfully',
+            'assignment' => $assignment->load('course'),
+        ], 201);
     }
 
-    public function show(Assignment $assignment)
+    public function show(Request $request, Assignment $assignment)
     {
-        // Check if student is enrolled in the course
-        if (Auth::user()->hasRole('student')) {
-            $isEnrolled = $assignment->course->enrollments()
-                ->where('student_id', Auth::id())
-                ->exists();
+        Gate::authorize('view-course', $assignment->course);
 
-            if (!$isEnrolled) {
-                if (request()->wantsJson()) {
-                    return response()->json(['message' => 'Unauthorized access'], 403);
-                }
-                return back()->with('error', 'You are not enrolled in this course.');
-            }
+        $assignment->load(['submissions' => fn ($q) => $q->where('student_id', $request->user()->id)]);
+
+        if ($request->is('api/*')) {
+            return response()->json($assignment);
         }
 
-        $assignment->load(['course', 'submissions' => function ($query) {
-            $query->where('student_id', Auth::id());
-        }]);
-
-        return Inertia::render('Assignments/Show', [
-            'assignment' => $assignment
-        ]);
+        return Inertia::render('Assignments/Show', ['assignment' => $assignment]);
     }
 
     public function update(Request $request, Assignment $assignment)
     {
-        $request->validate([
+        Gate::authorize('manage-course', $assignment->course);
+
+        $data = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'required|string',
-            'due_date' => 'required|date|after:today',
-            'pdf_file' => 'nullable|file|mimes:pdf|max:10240'
+            'due_date' => 'required|date',
+            'pdf_file' => 'nullable|file|mimes:pdf|max:10240',
         ]);
 
-        if ($request->hasFile('pdf_file')) {
-            // Delete old file
-            if ($assignment->pdf_path) {
-                Storage::disk('public')->delete($assignment->pdf_path);
-            }
-            $pdfPath = $request->file('pdf_file')->store('assignments', 'public');
-        }
+        $oldFile = $assignment->pdf_path;
+        $newFile = $request->file('pdf_file')?->store('assignments');
 
         $assignment->update([
-            'title' => $request->title,
-            'description' => $request->description,
-            'due_date' => $request->due_date,
-            'pdf_path' => $pdfPath ?? $assignment->pdf_path
+            ...collect($data)->except('pdf_file'),
+            'pdf_path' => $newFile ?? $oldFile,
         ]);
 
-        if ($request->wantsJson()) {
-            return response()->json([
-                'message' => 'Assignment updated successfully',
-                'assignment' => $assignment->fresh(['course'])
-            ]);
+        if ($newFile && $oldFile) {
+            Storage::delete($oldFile);
         }
 
-        return back()->with('success', 'Assignment updated successfully.');
+        return response()->json([
+            'message' => 'Assignment updated successfully',
+            'assignment' => $assignment->fresh(['course']),
+        ]);
     }
 
     public function destroy(Assignment $assignment)
     {
-        // Delete the PDF file
-        if ($assignment->pdf_path) {
-            Storage::disk('public')->delete($assignment->pdf_path);
-        }
+        Gate::authorize('manage-course', $assignment->course);
 
+        $files = $assignment->submissions()->pluck('pdf_path')->push($assignment->pdf_path)->filter()->all();
         $assignment->delete();
+        Storage::delete($files);
 
-        if (request()->wantsJson()) {
-            return response()->json(['message' => 'Assignment deleted successfully']);
-        }
-
-        return redirect()->route('assignments.index')
-            ->with('success', 'Assignment deleted successfully.');
+        return response()->json(['message' => 'Assignment deleted successfully']);
     }
-} 
+
+    public function download(Assignment $assignment)
+    {
+        Gate::authorize('view-course', $assignment->course);
+
+        return $this->sendFile($assignment->pdf_path, $assignment->title);
+    }
+}

@@ -1,115 +1,105 @@
 <?php
 
 namespace App\Http\Controllers;
-use Illuminate\Support\Facades\File;
 
+use App\Models\Course;
 use App\Models\Material;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class MaterialController extends Controller
 {
-    public function index()
+    private const FILE_RULES = 'nullable|file|mimes:pdf,mp4,mov,avi,wmv|max:51200'; // 50 MB
+
+    /** All materials for an admin, and only their own courses' materials for a teacher. */
+    public function index(Request $request)
     {
-        return Material::with('course')->get();
+        $user = $request->user();
+
+        return Material::with('course')
+            ->when(! $user->hasRole('admin'), fn ($q) => $q->whereRelation('course', 'teacher_id', $user->id))
+            ->get();
     }
 
- public function store(Request $request)
-{
-    $request->validate([
-        'course_id' => 'required|exists:courses,id',
-        'title' => 'required|string|max:255',
-        'content' => 'nullable|string',
-        'file' => 'nullable|file|mimes:pdf|max:51200',  // only PDF allowed here
-    ]);
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'course_id' => 'required|exists:courses,id',
+            'title' => 'required|string|max:255',
+            'content' => 'nullable|string',
+            'file' => self::FILE_RULES,
+        ]);
 
-    $filePath = null;
-    $fileType = null;
+        Gate::authorize('manage-course', Course::findOrFail($data['course_id']));
 
-    if ($request->hasFile('file')) {
-        $file = $request->file('file');
-        $extension = $file->getClientOriginalExtension();
+        $material = Material::create([
+            ...collect($data)->except('file'),
+            ...$this->saveFile($request->file('file')),
+        ]);
 
-        if ($extension === 'pdf') {
-            $fileType = 'pdf';
-
-            // Define destination folder relative to public folder
-            $destinationPath = public_path('assets/pdf');
-
-            // Create folder if not exists
-            if (!File::exists($destinationPath)) {
-                File::makeDirectory($destinationPath, 0755, true);
-            }
-
-            // Generate unique filename or keep original
-            $fileName = time() . '_' . $file->getClientOriginalName();
-
-            // Move file to destination folder
-            $file->move($destinationPath, $fileName);
-
-            // Save relative path for database (relative to public)
-            $filePath = 'assets/pdf/' . $fileName;
-        } else {
-            return response()->json(['message' => 'Only PDF files are allowed.'], 422);
-        }
+        return response()->json($material, 201);
     }
-
-    $material = Material::create([
-        'course_id' => $request->course_id,
-        'title' => $request->title,
-        'content' => $request->content,
-        'pdf_path' => $filePath,
-        'file_type' => $fileType,
-    ]);
-
-    return response()->json($material, 201);
-}
-
-
 
     public function show(Material $material)
     {
-        return $material->load('course');
+        Gate::authorize('view-course', $material->course);
+
+        return $material;
     }
 
     public function update(Request $request, Material $material)
     {
-        $request->validate([
-            'title' => 'sometimes|string|max:255',
+        Gate::authorize('manage-course', $material->course);
+
+        $data = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
             'content' => 'nullable|string',
-            'file' => 'nullable|file|mimes:pdf,mp4,mov,avi,wmv|max:51200',
+            'file' => self::FILE_RULES,
         ]);
 
-        if ($request->hasFile('file')) {
-            // Delete old file
-            if ($material->file_path) {
-                Storage::disk('public')->delete($material->file_path);
-            }
+        $oldFile = $material->pdf_path;
+        $newFile = $this->saveFile($request->file('file'));
 
-            $file = $request->file('file');
-            $extension = $file->getClientOriginalExtension();
-            $fileType = in_array($extension, ['pdf']) ? 'pdf' : 'video';
-            $filePath = $file->store('materials', 'public');
+        $material->update([...collect($data)->except('file'), ...$newFile]);
 
-            $material->update([
-                'file_path' => $filePath,
-                'file_type' => $fileType,
-            ]);
+        if ($newFile && $oldFile) {
+            Storage::delete($oldFile);
         }
-
-        $material->update($request->only(['title', 'content']));
 
         return response()->json($material);
     }
 
     public function destroy(Material $material)
     {
-        if ($material->file_path) {
-            Storage::disk('public')->delete($material->file_path);
-        }
+        Gate::authorize('manage-course', $material->course);
 
         $material->delete();
 
+        if ($material->pdf_path) {
+            Storage::delete($material->pdf_path);
+        }
+
         return response()->json(['message' => 'Material deleted successfully']);
+    }
+
+    public function download(Material $material)
+    {
+        Gate::authorize('view-course', $material->course);
+
+        return $this->sendFile($material->pdf_path, $material->title);
+    }
+
+    private function saveFile(?UploadedFile $file): array
+    {
+        if (! $file) {
+            return [];
+        }
+
+        return [
+            'pdf_path' => $file->store('materials'),
+            'file_type' => $file->extension() === 'pdf' ? 'pdf' : 'video',
+        ];
     }
 }

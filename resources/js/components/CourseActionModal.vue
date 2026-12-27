@@ -24,13 +24,6 @@
               </option>
             </select>
 
-            <select v-else-if="field.type === 'select'"
-                    v-model="formData[key]"
-                    class="border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-purple-300">
-              <option value="">Select {{ field.label }}</option>
-              <option v-for="option in field.options" :key="option" :value="option">{{ option }}</option>
-            </select>
-
             <input v-else
                    v-model="formData[key]"
                    :type="field.type || 'text'"
@@ -66,7 +59,7 @@
         <template v-else-if="mode === 'delete'">
           <button @click="confirmAction" class="w-12 h-12 flex items-center justify-center rounded-full bg-red-500 hover:bg-red-600 text-white shadow transition">
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9..." />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
             </svg>
           </button>
           <button @click="closeModal" class="w-12 h-12 flex items-center justify-center rounded-full bg-gray-300 hover:bg-gray-400 text-gray-800 shadow transition">
@@ -90,15 +83,7 @@ const props = defineProps({
   show: Boolean,
   mode: { type: String, default: 'edit', validator: val => ['create', 'edit', 'delete', 'details'].includes(val) },
   item: Object,
-  formFields: {
-    type: Object,
-    default: () => ({
-      title: { label: 'Title', type: 'text' },
-      description: { label: 'Description', type: 'text' },
-      teacher_id: { label: 'Teacher', type: 'select', options: [] },
-      is_public: { label: 'Public', type: 'select', options: ['Yes', 'No'] }
-    })
-  }
+  formFields: { type: Object, required: true }
 });
 
 const emit = defineEmits(['close', 'confirm']);
@@ -151,33 +136,7 @@ function closeModal() {
 }
 
 function confirmAction() {
-  emit('confirm', { mode: props.mode, data: formData.value });
+  const id = props.item?.id;
+  emit('confirm', { action: props.mode, id, data: { ...formData.value, id } });
 }
 </script>
-
-<style scoped>
-.form-checkbox {
-  appearance: none;
-  -webkit-appearance: none;
-  background-color: white;
-  border: 1.5px solid #a78bfa; 
-  width: 20px;
-  height: 20px;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  position: relative;
-}
-.form-checkbox:checked {
-  background-color: #7c3aed; 
-  border-color: #7c3aed;
-}
-.form-checkbox:checked::after {
-  content: '✔';
-  position: absolute;
-  top: 2px;
-  left: 5px;
-  color: white;
-  font-size: 14px;
-  font-weight: bold;
-}
-</style>

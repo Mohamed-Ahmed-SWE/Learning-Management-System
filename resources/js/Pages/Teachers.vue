@@ -4,7 +4,7 @@
       <div class="flex justify-between items-center">
         <h1 class="text-3xl font-bold mb-4">Teachers Page</h1>
         <button
-          @click="openModal('create', {})"
+          @click="openModal('create', { type: 'Teacher' })"
           class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow transition flex items-center gap-2"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
@@ -109,8 +109,6 @@ const selectedTeacher = ref({});
 const loadTeachers = async () => {
   loading.value = true;
   try {
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     const response = await axios.get('/api/teachers');
     teachers.value = response.data.map(teacher => ({ ...teacher, type: 'Teacher' }));
   } catch (error) {
@@ -132,9 +130,9 @@ const closeModal = () => {
   showModal.value = false;
 };
 
+const reason = (error, fallback) => error.response?.data?.message || fallback;
+
 const handleModalAction = async (action) => {
-  const token = localStorage.getItem('token');
-  if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
   if (action.action === 'create') {
     try {
@@ -142,7 +140,7 @@ const handleModalAction = async (action) => {
       loadTeachers();
     } catch (error) {
       console.error('Failed to create teacher', error);
-      alert('Failed to create teacher.');
+      alert(reason(error, 'Failed to create teacher.'));
     }
   } else if (action.action === 'edit') {
     try {
@@ -150,7 +148,7 @@ const handleModalAction = async (action) => {
       loadTeachers();
     } catch (error) {
       console.error('Failed to update teacher', error);
-      alert('Failed to update teacher.');
+      alert(reason(error, 'Failed to update teacher.'));
     }
   } else if (action.action === 'delete') {
     try {
@@ -158,7 +156,7 @@ const handleModalAction = async (action) => {
       loadTeachers();
     } catch (error) {
       console.error('Failed to delete teacher', error);
-      alert('Failed to delete teacher.');
+      alert(reason(error, 'Failed to delete teacher.'));
     }
   }
   closeModal();

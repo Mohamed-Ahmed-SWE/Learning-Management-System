@@ -1,5 +1,6 @@
 <template>
-    <AppLayout :title="assignment.title">
+    <AuthenticatedLayout>
+        <Head :title="assignment.title" />
         <template #header>
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 Assignment Details
@@ -33,7 +34,7 @@
                             </div>
                         </div>
 
-                        <div class="mt-6">
+                        <div v-if="assignment.pdf_path" class="mt-6">
                             <a :href="route('assignments.download', assignment.id)" 
                                class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700">
                                 Download Assignment PDF
@@ -48,6 +49,12 @@
                                 <p class="text-green-700">You have already submitted this assignment.</p>
                                 <p class="text-sm text-green-600 mt-2">
                                     Submitted on: {{ formatDate(assignment.submissions[0].created_at) }}
+                                </p>
+                                <p class="text-green-700 mt-4">
+                                    Grade: {{ assignment.submissions[0].grade || 'Pending' }}
+                                </p>
+                                <p v-if="assignment.submissions[0].feedback" class="text-green-700 mt-2 whitespace-pre-line">
+                                    Feedback: {{ assignment.submissions[0].feedback }}
                                 </p>
                             </div>
                             
@@ -70,17 +77,16 @@
                 </div>
             </div>
         </div>
-    </AppLayout>
+    </AuthenticatedLayout>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
-import { useForm } from '@inertiajs/vue3';
-import { usePage } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
-import InputLabel from '@/Components/InputLabel.vue';
-import InputError from '@/Components/InputError.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
+import { computed } from 'vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import InputLabel from '@/components/InputLabel.vue';
+import InputError from '@/components/InputError.vue';
+import PrimaryButton from '@/components/PrimaryButton.vue';
 
 const props = defineProps({
     assignment: {
@@ -93,31 +99,28 @@ const form = useForm({
     submission_file: null
 });
 
-const isStudent = computed(() => usePage().props.auth.user.roles.includes('student'));
+const isStudent = computed(() => usePage().props.auth.user.role?.name === 'student');
 
 const formatDate = (date) => {
-    return new Date(date).toLocaleString();
+    return new Date(date).toLocaleDateString();
 };
 
+// The assignment is open until the end of its due date.
 const isOverdue = (dueDate) => {
-    return new Date(dueDate) < new Date();
+    return new Date(`${dueDate}T23:59:59`) < new Date();
 };
 
 const handleFileUpload = (event) => {
     form.submission_file = event.target.files[0];
 };
 
-const submitAssignment = async () => {
+const submitAssignment = () => {
     if (isOverdue(props.assignment.due_date)) {
         if (!confirm('This assignment is overdue. Are you sure you want to submit?')) {
             return;
         }
     }
 
-    await form.post(route('submissions.store', props.assignment.id), {
-        onSuccess: () => {
-            form.reset();
-        }
-    });
+    form.post(route('submissions.store', props.assignment.id), { preserveScroll: true });
 };
-</script> 
+</script>

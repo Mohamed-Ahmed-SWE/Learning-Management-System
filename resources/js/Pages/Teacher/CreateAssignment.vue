@@ -51,8 +51,6 @@ const form = ref({
 const courses = ref([])
 
 onMounted(async () => {
-  const token = localStorage.getItem('token')
-  axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
   const res = await axios.get('/api/teacher/courses')
   courses.value = res.data
 })
@@ -64,10 +62,14 @@ const handleFile = (e) => {
 const submitForm = async () => {
   const data = new FormData()
   for (let key in form.value) {
-    data.append(key, form.value[key])
+    if (form.value[key] !== null) data.append(key, form.value[key])
   }
 
-  await axios.post('/api/assignments', data)
-  router.visit(route('teacher.assignments.index'))
+  try {
+    await axios.post('/api/assignments', data)
+    router.visit(route('teacher.assignments.index'))
+  } catch (error) {
+    alert(error.response?.data?.message || 'Failed to create assignment.')
+  }
 }
 </script>

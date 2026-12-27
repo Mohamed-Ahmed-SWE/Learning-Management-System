@@ -4,7 +4,7 @@
       <div class="flex justify-between items-center">
         <h1 class="text-3xl font-bold">Course Enrollments</h1>
         <button
-          @click="openModal('create', {})"
+          @click="openModal('create')"
           class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg shadow-lg font-medium transition flex items-center gap-2"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
@@ -29,22 +29,9 @@
               <div class="flex flex-wrap gap-4 text-blue-100">
                 <span class="flex items-center gap-1">
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-                  </svg>
-                  Category: {{ courseData.course.category }}
-                </span>
-                <span class="flex items-center gap-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  Duration: {{ courseData.course.duration }}
-                </span>
-                <span class="flex items-center gap-1">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
                   </svg>
-                  Teacher: {{ courseData.course.teacher || 'Not Assigned' }}
+                  Teacher: {{ courseData.course.teacher?.name || 'Not Assigned' }}
                 </span>
                 <span class="flex items-center gap-1">
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
@@ -200,7 +187,7 @@ const enrollmentFormFields = computed(() => ({
     type: 'select',
     options: courses.value.map(course => ({
       value: course.id,
-      label: `${course.title} - ${course.category}`
+      label: course.title
     }))
   }
 }));
@@ -209,8 +196,6 @@ const enrollmentFormFields = computed(() => ({
 const loadData = async () => {
   loading.value = true;
   try {
-    const token = localStorage.getItem('token');
-    if (token) axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
     
     const response = await axios.get('/api/enrollments');
     enrollments.value = response.data.enrollments.map(enrollment => ({

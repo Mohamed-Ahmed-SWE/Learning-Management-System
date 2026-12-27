@@ -1,72 +1,125 @@
-## precondition 
+# Learning Management System
 
-1. **To install vendor dependencies**:
+A site for running courses online. The admin manages the people and the courses, teachers share files and assignments, and students send their solutions and see their grades. It is a team project, built with **Laravel** and **Vue**.
+
+![The admin page, with the numbers of the system and three charts](docs/screenshots/admin.png)
+
+## Demo video
+
+<!-- PUT THE VIDEO LINK HERE -->
+[Watch the demo](docs/demo.mp4)
+
+## What each user can do
+
+| User | Can |
+|---|---|
+| Admin | See the numbers of the system. Add, edit and delete students, teachers and courses. Enroll students in courses |
+| Teacher | Add files and assignments to their own courses. Open the solutions, and give a grade with feedback |
+| Student | See their courses and progress. Download the files, send a PDF or Word solution, and see the grade |
+
+A new account is always a student. Only the admin adds teachers.
+
+## Screenshots
+
+| The student's courses | A course |
+|---|---|
+| ![Course cards with the progress of each one](docs/screenshots/student.png) | ![Files and assignments to download](docs/screenshots/course.png) |
+
+| The teacher's assignments | A grade |
+|---|---|
+| ![A table of assignments with the solutions of the students](docs/screenshots/teacher.png) | ![A form with the grade and the feedback](docs/screenshots/grade.png) |
+
+| The student sees the grade | The admin's students page |
+|---|---|
+| ![The assignment page with the grade and the feedback](docs/screenshots/result.png) | ![Cards of the students](docs/screenshots/students.png) |
+
+## How to run
+
+You need [PHP 8.2 or newer](https://www.php.net/), [Composer](https://getcomposer.org/) and [Node.js 22](https://nodejs.org/).
+
+1. Install the libraries, and build the pages:
+
    ```bash
    composer install
-2. **fixed env**:
+   npm install
+   npm run build
+   ```
+
+2. Copy `.env.example` to a new file named `.env`, then choose the database in it:
+
+   - **SQLite**, the quick way: replace all the lines that start with `DB_` with `DB_CONNECTION=sqlite`.
+   - **PostgreSQL**: create an empty database named `lms`, and write its password in `DB_PASSWORD`.
+
+3. Prepare the site and start it:
+
    ```bash
-   cp .env.example .env
    php artisan key:generate
-  
+   php artisan migrate --seed
+   php artisan serve
+   ```
 
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+   With SQLite, the second command asks to create the database file. Answer `Yes`.
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+4. Open <http://localhost:8000>, and log in with one of the demo accounts. The password of all of them is `password`.
 
-## About Laravel
+   | User | Email |
+   |---|---|
+   | Admin | `admin@example.com` |
+   | Teacher | `teacher1@example.com` |
+   | Student | `student1@example.com` |
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The demo accounts are only for trying the site on your computer. Do not use `--seed` on a real server.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+To upload files bigger than 2 MB, raise `upload_max_filesize` and `post_max_size` in your `php.ini`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tests
 
-## Learning Laravel
+```bash
+php artisan test
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+They check that each user can reach only their own courses and files, and they run on GitHub with every push.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## How it works
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```mermaid
+flowchart LR
+    Browser[Vue pages] -->|Inertia and API| Laravel
+    Laravel --> Roles[Role and course check]
+    Roles --> DB[(Database)]
+    Roles --> Files[Private files]
+```
 
-## Laravel Sponsors
+```mermaid
+erDiagram
+    ROLE ||--o{ USER : has
+    USER ||--o{ COURSE : teaches
+    USER ||--o{ ENROLLMENT : joins
+    COURSE ||--o{ ENROLLMENT : has
+    COURSE ||--o{ MATERIAL : has
+    COURSE ||--o{ ASSIGNMENT : has
+    ASSIGNMENT ||--o{ SUBMISSION : gets
+    USER ||--o{ SUBMISSION : sends
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- The files are not in the public folder. The site checks the user before it sends a file.
+- A student can send one solution for each assignment.
+- Five wrong passwords lock the login for a minute.
 
-### Premium Partners
+## Built with
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development/)**
-- **[Active Logic](https://activelogic.com)**
+Laravel 12, Vue 3, Inertia, Tailwind CSS, ApexCharts, PostgreSQL
 
-## Contributing
+## Team
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- Mohamed Ahmed
+- Zyad Ashraf
+- Sana Elsayed
+- Abdelrahman
+- Fady Mahrous
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+This is a fork of [the team's repository](https://github.com/ZyadAsraf/Learning-Management-System).
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+[MIT](LICENSE)

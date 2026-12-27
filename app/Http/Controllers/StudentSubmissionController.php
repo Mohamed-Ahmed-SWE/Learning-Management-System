@@ -2,79 +2,83 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Submission;
 use App\Models\Assignment;
-use App\Models\Enrollment;
-
+use App\Models\Submission;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class StudentSubmissionController extends Controller
 {
-    // Submit an assignment
-    public function store(Request $request, $assignmentId)
+    /** Submit an assignment, once for each student. */
+    public function store(Request $request, Assignment $assignment)
     {
-        $user = $request->user();
+        Gate::authorize('view-course', $assignment->course);
 
-        // Check role
-        if ($user->role->name !== 'student') {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
-
-        $assignment = Assignment::findOrFail($assignmentId);
-        $courseId = $assignment->course_id;
-
-        // Check if student is enrolled in course
-        $isEnrolled = Enrollment::where('student_id', $user->id)
-                        ->where('course_id', $courseId)
-                        ->exists();
-
-        if (!$isEnrolled) {
-            return response()->json(['message' => 'You are not enrolled in this course.'], 403);
-        }
-
-        // Check if already submitted
-        $existing = Submission::where('assignment_id', $assignmentId)
-                        ->where('student_id', $user->id)
-                        ->first();
-
-        if ($existing) {
-            return response()->json(['message' => 'You have already submitted this assignment.'], 400);
-        }
-
-        // Handle file upload (if any)
-        $pdfPath = null;
-        if ($request->hasFile('pdf')) {
-            $pdfPath = $request->file('pdf')->store('submissions', 'public');
-        }
-
-        // Create submission
-        $submission = Submission::create([
-            'assignment_id' => $assignmentId,
-            'student_id'    => $user->id,
-            'content'       => $request->input('content'),
-            'pdf_path'      => $pdfPath,
+        $data = $request->validate([
+            'content' => 'nullable|string',
+            'submission_file' => 'required|file|mimes:pdf,doc,docx|max:10240', // 10 MB
         ]);
 
-        return response()->json(['message' => 'Submission created successfully.', 'submission' => $submission], 201);
+        $path = $request->file('submission_file')->store('submissions');
+
+        try {
+            $submission = DB::transaction(fn () => Submission::create([
+                'assignment_id' => $assignment->id,
+                'student_id' => $request->user()->id,
+                'content' => $data['content'] ?? null,
+                'pdf_path' => $path,
+            ]));
+        } catch (UniqueConstraintViolationException) {
+            Storage::delete($path);
+            $message = 'You have already submitted this assignment.';
+
+            return $request->is('api/*')
+                ? response()->json(['message' => $message], 400)
+                : back()->withErrors(['submission_file' => $message]);
+        }
+
+        return $request->is('api/*')
+            ? response()->json(['message' => 'Submission created successfully.', 'submission' => $submission], 201)
+            : back();
     }
 
-    // View student's submission (only grade & feedback)
-    public function show(Request $request, $assignmentId)
+    /** The student's own grade and feedback. */
+    public function show(Request $request, Assignment $assignment)
     {
-        $user = $request->user();
+        $submission = $assignment->submissions()->where('student_id', $request->user()->id)->first();
 
-        $submission = Submission::where('assignment_id', $assignmentId)
-                        ->where('student_id', $user->id)
-                        ->first();
-
-        if (!$submission) {
+        if (! $submission) {
             return response()->json(['message' => 'Submission not found.'], 404);
         }
 
-        return response()->json([
-            'grade'    => $submission->grade,
-            'feedback' => $submission->feedback,
-        ]);
+        return response()->json($submission->only('grade', 'feedback'));
+    }
+
+    /** The course's teacher gives a grade and feedback. */
+    public function grade(Request $request, Submission $submission)
+    {
+        Gate::authorize('manage-course', $submission->assignment->course);
+
+        $submission->update($request->validate([
+            'grade' => 'required|string|max:20',
+            'feedback' => 'nullable|string|max:2000',
+        ]));
+
+        return response()->json($submission->only('id', 'grade', 'feedback'));
+    }
+
+    /** The course's teacher opens a student's file. A student can open only their own. */
+    public function download(Request $request, Submission $submission)
+    {
+        abort_unless(
+            $submission->student_id === $request->user()->id
+                || Gate::allows('manage-course', $submission->assignment->course),
+            403
+        );
+
+        return $this->sendFile($submission->pdf_path, $submission->student->name.' '.$submission->assignment->title);
     }
 }

@@ -8,6 +8,8 @@ class Assignment extends Model
 {
     protected $fillable = ['course_id', 'title','pdf_path' ,'description', 'due_date'];
 
+    protected $casts = ['due_date' => 'date:Y-m-d'];
+
     public function course()
     {
         return $this->belongsTo(Course::class);

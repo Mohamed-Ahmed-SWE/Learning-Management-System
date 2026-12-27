@@ -1,6 +1,6 @@
-
 <template>
-    <AppLayout title="Assignments">
+    <AuthenticatedLayout>
+        <Head title="Assignments" />
         <template #header>
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 Assignments
@@ -8,12 +8,13 @@
         </template>
 
         <AssignmentList :initial-assignments="assignments" />
-    </AppLayout>
+    </AuthenticatedLayout>
 </template>
 
 <script setup>
-import AppLayout from '@/Layouts/AppLayout.vue';
-import AssignmentList from '@/Components/assignments/AssignmentList.vue';
+import { Head } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AssignmentList from '@/components/assignments/AssignmentList.vue';
 
 defineProps({
     assignments: {
@@ -21,4 +22,4 @@ defineProps({
         required: true
     }
 });
-</script> 
+</script>
