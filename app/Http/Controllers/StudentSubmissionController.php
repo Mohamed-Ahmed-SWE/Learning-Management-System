@@ -6,6 +6,7 @@ use App\Models\Assignment;
 use App\Models\Submission;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
@@ -24,12 +25,12 @@ class StudentSubmissionController extends Controller
         $path = $request->file('submission_file')->store('submissions');
 
         try {
-            $submission = Submission::create([
+            $submission = DB::transaction(fn () => Submission::create([
                 'assignment_id' => $assignment->id,
                 'student_id' => $request->user()->id,
                 'content' => $data['content'] ?? null,
                 'pdf_path' => $path,
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
             Storage::delete($path);
             $message = 'You have already submitted this assignment.';
