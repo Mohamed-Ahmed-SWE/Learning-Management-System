@@ -116,6 +116,7 @@ Laravel 12, Vue 3, Inertia, Tailwind CSS, ApexCharts, PostgreSQL
 - Zyad Ashraf
 - Sana Elsayed
 - Abdelrahman
+- Fady Mahrous
 
 This is a fork of [the team's repository](https://github.com/ZyadAsraf/Learning-Management-System).
 
