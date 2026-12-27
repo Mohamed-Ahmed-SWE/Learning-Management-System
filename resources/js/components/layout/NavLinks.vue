@@ -1,21 +1,8 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
+import { linksByRole } from './links';
 
 const page = usePage();
-
-// Links for each role. Students have no links here.
-const linksByRole = {
-    admin: [
-        { name: 'Students', route: 'students' },
-        { name: 'Teachers', route: 'teachers' },
-        { name: 'Courses', route: 'courses' },
-        { name: 'Enrollments', route: 'enrollments' }
-    ],
-    teacher: [
-        { name: 'Upload Material', route: 'teacher.materials.upload' },
-        { name: 'My Assignments', route: 'teacher.assignments.index' }
-    ]
-};
 
 const navLinks = linksByRole[page.props.auth.user.role?.name] ?? [];
 
@@ -24,7 +11,7 @@ const isActive = (routeName) => route().current(routeName);
 
 
 <template>
-    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+    <div class="hidden md:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div class="flex items-center gap-2">
             <Link 
                 v-for="link in navLinks" 

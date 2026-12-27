@@ -44,8 +44,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('assignments', AssignmentController::class)->only('index', 'show')->names('api.assignments');
     Route::get('/materials/{material}', [MaterialController::class, 'show']);
 
-    // Teacher and admin: materials and assignments
+    // Teacher and admin: materials, assignments and grades
     Route::middleware('role:teacher,admin')->group(function () {
+        Route::put('/submissions/{submission}', [StudentSubmissionController::class, 'grade']);
         Route::apiResource('materials', MaterialController::class)->except('show');
         Route::apiResource('assignments', AssignmentController::class)->except('index', 'show')->names('api.assignments');
     });

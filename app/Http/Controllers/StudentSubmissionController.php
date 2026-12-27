@@ -57,6 +57,19 @@ class StudentSubmissionController extends Controller
         return response()->json($submission->only('grade', 'feedback'));
     }
 
+    /** The course's teacher gives a grade and feedback. */
+    public function grade(Request $request, Submission $submission)
+    {
+        Gate::authorize('manage-course', $submission->assignment->course);
+
+        $submission->update($request->validate([
+            'grade' => 'required|string|max:20',
+            'feedback' => 'nullable|string|max:2000',
+        ]));
+
+        return response()->json($submission->only('id', 'grade', 'feedback'));
+    }
+
     /** The course's teacher opens a student's file. A student can open only their own. */
     public function download(Request $request, Submission $submission)
     {

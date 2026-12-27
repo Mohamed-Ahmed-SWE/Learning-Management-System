@@ -222,6 +222,34 @@ class AccessTest extends TestCase
         $this->actingAs($this->otherTeacher)->get($url)->assertForbidden();
     }
 
+    public function test_only_the_course_teacher_grades_and_the_student_sees_it(): void
+    {
+        $this->actingAs($this->student)->post("/assignments/{$this->assignment->id}/submissions", ['submission_file' => $this->pdf()]);
+        $id = Submission::first()->id;
+        $grade = ['grade' => 'A', 'feedback' => 'Good work'];
+
+        foreach ([$this->student, $this->outsider, $this->otherTeacher] as $user) {
+            $this->actingAs($user)->putJson("/api/submissions/$id", $grade)->assertForbidden();
+            $this->actingAs($user)->get("/teacher/submissions/$id/grade")->assertForbidden();
+        }
+
+        $this->actingAs($this->teacher)->get("/teacher/submissions/$id/grade")->assertOk();
+        $this->putJson("/api/submissions/$id", ['grade' => ''])->assertUnprocessable();
+        $this->putJson("/api/submissions/$id", $grade)->assertOk();
+        $this->actingAs($this->student)->getJson("/api/student/assignments/{$this->assignment->id}/submission")->assertExactJson($grade);
+    }
+
+    public function test_the_admin_page_shows_the_real_numbers(): void
+    {
+        $this->actingAs($this->student)->post("/assignments/{$this->assignment->id}/submissions", ['submission_file' => $this->pdf()]);
+
+        $this->actingAs($this->admin)->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('stats', ['teachers' => 2, 'students' => 2, 'courses' => 1, 'materials' => 1])
+            ->has('charts.submissions', 7)->where('charts.submissions.6.count', 1)
+            ->has('charts.enrollments', 6)->where('charts.enrollments.5.count', 1)
+            ->where('charts.students', [['label' => 'C1', 'count' => 1]]));
+    }
+
     public function test_each_user_sees_only_their_own_assignments_and_materials(): void
     {
         $this->actingAs($this->student)->getJson('/api/assignments')->assertJsonCount(1, 'data');

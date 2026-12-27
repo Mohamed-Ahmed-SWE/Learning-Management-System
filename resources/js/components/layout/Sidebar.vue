@@ -1,6 +1,7 @@
 <script setup>
 import { usePage } from "@inertiajs/vue3";
 import { computed } from 'vue';
+import { linksByRole } from './links';
 import SidebarLink from '@/components/layout/SidebarLink.vue';
 const props = defineProps({
     isOpen: {
@@ -20,6 +21,10 @@ const navItems = [
     { name: 'Assignments', icon: 'bi-file-earmark-text-fill', route: assignmentsRoute }
 ];
 
+// On small screens the top links do not fit, so they are here.
+const shown = navItems.map((item) => item.route);
+const smallScreenItems = (linksByRole[role] ?? []).filter((link) => !shown.includes(link.route));
+
 // Computed class for the sidebar based on open state
 const sidebarClass = computed(() => {
     return props.isOpen ? 'translate-x-0' : '-translate-x-full';
@@ -38,6 +43,15 @@ const sidebarClass = computed(() => {
                     v-for="item in navItems" 
                     :key="item.name"
                     :href="route(item.route)"
+                >
+                    <i :class="[item.icon, 'text-lg']"></i>
+                    <span>{{ item.name }}</span>
+                </SidebarLink>
+                <SidebarLink
+                    v-for="item in smallScreenItems"
+                    :key="item.name"
+                    :href="route(item.route)"
+                    class="md:hidden"
                 >
                     <i :class="[item.icon, 'text-lg']"></i>
                     <span>{{ item.name }}</span>

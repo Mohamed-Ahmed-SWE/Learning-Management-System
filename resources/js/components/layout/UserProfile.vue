@@ -21,7 +21,7 @@ const menuItems = [
 </script>
 
 <template>
-    <div class="hidden sm:flex sm:items-center gap-4">
+    <div class="flex items-center sm:gap-4">
         <img
             :src="user.profile_photo_url || DEFAULT_PHOTO_URL"
             alt="Profile"

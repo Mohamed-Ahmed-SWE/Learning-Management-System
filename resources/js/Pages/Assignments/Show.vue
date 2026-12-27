@@ -50,6 +50,12 @@
                                 <p class="text-sm text-green-600 mt-2">
                                     Submitted on: {{ formatDate(assignment.submissions[0].created_at) }}
                                 </p>
+                                <p class="text-green-700 mt-4">
+                                    Grade: {{ assignment.submissions[0].grade || 'Pending' }}
+                                </p>
+                                <p v-if="assignment.submissions[0].feedback" class="text-green-700 mt-2 whitespace-pre-line">
+                                    Feedback: {{ assignment.submissions[0].feedback }}
+                                </p>
                             </div>
                             
                             <form v-else @submit.prevent="submitAssignment" class="mt-4">

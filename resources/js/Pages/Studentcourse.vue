@@ -1,4 +1,5 @@
 <template>
+  <AuthenticatedLayout>
   <div class="course-page p-8 bg-gray-100 min-h-screen">
     <div class="max-w-4xl mx-auto">
       <div class="bg-white rounded-xl shadow-lg overflow-hidden">
@@ -13,7 +14,7 @@
             class="bg-white rounded-lg shadow-md p-6 text-center"
             :class="{ 'border-t-4 border-blue-600': loading, 'border-t-4 border-red-500': error }"
           >
-            <div v-if="loading" class="text-white">
+            <div v-if="loading" class="text-gray-900">
               <h2 class="text-xl font-semibold">Loading...</h2>
             </div>
             <div v-else-if="error" class="text-gray-900">
@@ -146,13 +147,16 @@
       </div>
     </div>
   </div>
+  </AuthenticatedLayout>
 </template>
 
 <script>
 import axios from 'axios';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 
 export default {
   name: 'CourseContent',
+  components: { AuthenticatedLayout },
   props: {
     course_id: {
       type: [String, Number],

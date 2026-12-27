@@ -50,6 +50,7 @@
                   class="text-sm"
                 >
                   <a :href="route('submissions.download', sub.id)" class="text-blue-600 underline">{{ sub.student.name }}</a> - Grade: {{ sub.grade || 'Pending' }}
+                  <Link :href="route('teacher.submissions.grade', sub.id)" class="text-yellow-600 hover:underline ml-1">{{ sub.grade ? 'Change' : 'Add Grade' }}</Link>
                 </li>
               </ul>
             </td>

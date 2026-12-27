@@ -7,19 +7,13 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentSubmissionController;
 use App\Models\Assignment;
 use App\Models\Material;
-use Illuminate\Foundation\Application;
+use App\Models\Submission;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
-});
+// The login page, or the dashboard for a signed-in user
+Route::redirect('/', '/dashboard');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -74,6 +68,12 @@ Route::middleware('auth')->group(function () {
         Route::inertia('/assignments/create', 'Teacher/CreateAssignment')->name('assignments.create');
         Route::get('/assignments/{assignment}/edit', $assignment('Teacher/EditAssignment'))->name('assignments.edit');
         Route::get('/assignments/{assignment}/delete', $assignment('Teacher/DeleteAssignment'))->name('assignments.delete');
+
+        Route::get('/submissions/{submission}/grade', function (Submission $submission) {
+            Gate::authorize('manage-course', $submission->assignment->course);
+
+            return Inertia::render('Teacher/GradeSubmission', ['submission' => $submission->load('student')]);
+        })->name('submissions.grade');
     });
 });
 
