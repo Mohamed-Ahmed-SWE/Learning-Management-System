@@ -124,6 +124,16 @@ Laravel 12, Vue 3, Inertia, Tailwind CSS, ApexCharts, PostgreSQL
 
 This is a fork of [the team's repository](https://github.com/ZyadAsraf/Learning-Management-System).
 
+## What I fixed in this fork
+
+- **Permissions:** every request checks the role and the course. A new account is always a student.
+- **Admin pages:** the windows for adding, editing and deleting work, and the numbers on the admin page are real.
+- **Files:** materials, assignments and solutions are saved and sent only to people in the course.
+- **Assignments and grading:** students can send their solutions, and teachers can give a grade with feedback.
+- **Login:** the site uses the login session, not a token in the browser's storage.
+- **Phones:** the pages have menus on small screens.
+- **Setup:** updated the libraries, and added tests that run on GitHub.
+
 ## License
 
 [MIT](LICENSE)
